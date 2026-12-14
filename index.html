@@ -62,9 +62,10 @@
 <section id="sinCodigo" class="card oculto">
   <label for="codigoIn">Código familiar</label>
   <input type="text" id="codigoIn" placeholder="fam_xxxxxxxxxxxx" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
-  <p class="nota">Te lo pasaron junto con el link. Normalmente no hace falta escribirlo: basta abrir el link completo.</p>
+  <p class="nota" id="codigoAyuda">Te lo pasaron junto con el link. Normalmente no hace falta escribirlo: basta abrir el link completo.</p>
   <div style="height:12px"></div>
   <button class="btn" id="guardarCodigo">Guardar código</button>
+  <p id="codigoEstado" class="nota" role="status" hidden></p>
 </section>
 
 <main id="app" class="oculto">
@@ -112,7 +113,7 @@
   </section>
 </main>
 
-<p class="nota" id="version" style="text-align:center;opacity:.6;margin:28px 0 18px">Versión v8 · 2026-11-24</p>
+<p class="nota" id="version" style="text-align:center;opacity:.6;margin:28px 0 18px">Versión v9 · 2026-12-14</p>
 
 <script src="config.js"></script>
 <script>
@@ -147,11 +148,72 @@
     $('sinCodigo').classList.remove('oculto');
   }
 
-  $('guardarCodigo').onclick = function () {
-    var v = $('codigoIn').value.trim();
-    if (!/^[A-Za-z0-9_]{6,}$/.test(v)) { alert('Ese código no parece válido.'); return; }
-    COL = v; guardarLocal('fs_code', v); mostrarApp();
+  var codigoIn = $('codigoIn');
+  var guardarCodigo = $('guardarCodigo');
+  var codigoEstado = $('codigoEstado');
+
+  if (CFG.pinEndpoint) {
+    document.querySelector('label[for="codigoIn"]').textContent = 'PIN familiar';
+    codigoIn.placeholder = '4 dígitos';
+    codigoIn.inputMode = 'numeric';
+    $('codigoAyuda').textContent = 'Escribe el PIN que te compartió tu familia.';
+    guardarCodigo.textContent = 'Entrar';
+  }
+
+  function activarCodigo(code) {
+    COL = code;
+    guardarLocal('fs_code', code);
+    codigoIn.value = '';
+    mostrarApp();
+  }
+
+  function mostrarEstado(mensaje) {
+    codigoEstado.textContent = mensaje;
+    codigoEstado.hidden = !mensaje;
+  }
+
+  guardarCodigo.onclick = async function () {
+    if (guardarCodigo.disabled) return;
+    var valor = codigoIn.value.trim();
+    mostrarEstado('');
+    if (/^[A-Za-z0-9_]{6,}$/.test(valor)) {
+      activarCodigo(valor);
+      return;
+    }
+    if (!CFG.pinEndpoint || !/^\d{4}$/.test(valor)) {
+      mostrarEstado(CFG.pinEndpoint ? 'Escribe los cuatro dígitos del PIN.' : 'Ese código no parece válido.');
+      return;
+    }
+
+    guardarCodigo.disabled = true;
+    try {
+      var respuesta = await fetch(CFG.pinEndpoint, {
+        method: 'POST',
+        body: valor,
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error'
+      });
+      var datos = await respuesta.json();
+      if (respuesta.status === 429) {
+        mostrarEstado('Demasiados intentos. Intenta de nuevo en ' + datos.waitMinutes + ' min.');
+      } else if (respuesta.status === 401) {
+        mostrarEstado('El PIN no coincide.');
+      } else if (respuesta.ok && /^fam_[A-Za-z0-9_]{6,}$/.test(datos.code || '')) {
+        activarCodigo(datos.code);
+      } else {
+        mostrarEstado('El acceso por PIN no está disponible en este momento.');
+      }
+    } catch (error) {
+      mostrarEstado('No se pudo comprobar el PIN. Intenta de nuevo.');
+    } finally {
+      guardarCodigo.disabled = false;
+    }
   };
+
+  codigoIn.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') guardarCodigo.click();
+  });
 
   // ---------- nombre ----------
   $('nombre').value = leerLocal('fs_nombre') || '';

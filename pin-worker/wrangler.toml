@@ -1,0 +1,12 @@
+name = "fotos-sala-pin"
+main = "worker.mjs"
+compatibility_date = "2026-12-14"
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "PIN_GATE"
+class_name = "PinGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PinGate"]
