@@ -1,5 +1,8 @@
 # CHANGELOG (newest first)
 
+## 2026-12-14 — PIN familiar (v9)
+- Acceso opcional en el celular con validación privada y límite de intentos.
+
 ## 2026-11-24 — Resume GIF creation (v8)
 - Cancel active video decoding when the phone app goes into the background and retry the same trim on return.
 - Bumped the service worker cache and version label to v8.

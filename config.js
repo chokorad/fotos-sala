@@ -4,6 +4,8 @@ window.FOTOS_CONFIG = {
   projectId: "fotos-sala-b2ff0",
   apiKey: "AIzaSyARskmv80s2Axhud2Z2SgxlB36pxAZP6iE",
 
+  pinEndpoint: "https://fotos-sala-pin.fotos-sala.workers.dev/pin", // URL pública HTTPS del Worker, terminada en /pin
+
   // Pantalla de la iPad
   intervaloSegundos: 60,   // cada cuántos segundos cambia la foto
   horaEncender: 7,         // la pantalla se apaga (negro) de noche: desde esta hora se muestran fotos
