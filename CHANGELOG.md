@@ -1,5 +1,8 @@
 # CHANGELOG (newest first)
 
+## 2026-12-16 — Posada RX (v10)
+- Página separada para subir y proyectar fotos con cifrado AES-GCM. Acceso mediante enlace privado y PIN.
+
 ## 2026-12-14 — PIN familiar (v9)
 - Acceso opcional en el celular con validación privada y límite de intentos.
 
