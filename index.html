@@ -50,11 +50,11 @@
   .oculto { display: none !important; }
   .nota { font-size: 13px; color: var(--mut); line-height: 1.45; margin: 12px 2px 0; }
   .nota a { color: var(--acc); }
-</style>
+.albums{margin:12px auto;text-align:center;font:600 16px system-ui}.albums summary,.albums a{cursor:pointer;padding:11px 16px;border:1px solid currentColor;border-radius:14px;color:inherit}.albums summary{width:fit-content;margin:auto}.albums a{display:block;margin:8px auto;text-decoration:none;max-width:290px}.albums [aria-current]{background:#ffffff19;pointer-events:none}.albums [aria-current]::after{content:"  ✓ Actual";font-size:13px}</style>
 </head>
 <body>
 <header>
-  <h1>📸 Fotos de la sala</h1>
+  <h1>🏠 Mi familia</h1>
   <p class="sub">Lo que subas aparece en la pantalla de la casa.</p>
 </header>
 
@@ -68,7 +68,7 @@
   <p id="codigoEstado" class="nota" role="status" hidden></p>
 </section>
 
-<main id="app" class="oculto">
+<main id="app" class="oculto"><details class="albums"><summary>Cambiar álbum</summary><a aria-current="page" href="./" id="homeAlbum">🏠 Mi familia</a><a href="posada.html" id="rxAlbum">🎄 Posada RX 2026</a></details><p id="albumNotice" role="status"></p>
   <div class="tabs">
     <button class="tab on" data-tab="subir">Subir</button>
     <button class="tab" data-tab="galeria">Galería</button>
@@ -80,7 +80,7 @@
       <input type="text" id="nombre" placeholder="Ej. Abuela, Mario, Tía Lupe" maxlength="24" autocomplete="off">
       <div style="height:16px"></div>
       <input type="file" id="file" accept="image/*" multiple>
-      <button class="btn" id="elegir">Elegir fotos</button>
+      <button class="btn" id="elegir">Elegir fotos para mi familia</button>
       <div class="prog oculto" id="prog"><i id="progBar"></i></div>
       <div class="estado" id="estado"></div>
       <ul class="lista" id="resultados"></ul>
@@ -113,7 +113,7 @@
   </section>
 </main>
 
-<p class="nota" id="version" style="text-align:center;opacity:.6;margin:28px 0 18px">Versión v10 · 2026-12-14</p>
+<p class="nota" id="version" style="text-align:center;opacity:.6;margin:28px 0 18px">Versión v11 · 2026-12-16</p>
 
 <script src="config.js"></script>
 <script>
@@ -135,6 +135,23 @@
     if (m) { guardarLocal('fs_code', COL); }
   })();
 
+  // La invitación se recupera solo en una sesión familiar válida.
+  $('rxAlbum').onclick = async function(e) {
+    e.preventDefault();
+    if (subiendo || ocupadoClip) {
+      $('albumNotice').textContent = 'Espera a que termine el envío antes de cambiar.';
+      return;
+    }
+    try {
+      const data = Uint8Array.from(atob('0WgTqtWC02E9qFdtKNyjNvPoko/jS3W7Ke1GuEJJbafUWEymhO1wL3MXqvNd8Ie6W/GggDNNPpqje7os'), c => c.charCodeAt(0));
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('RX2026:'+COL));
+      const k = await crypto.subtle.importKey('raw',hash,'AES-GCM',false,['decrypt']);
+      const seed = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},k,data.slice(12));
+      location.assign('posada.html?desde=casa#'+new TextDecoder().decode(seed));
+    } catch {
+      $('albumNotice').textContent = 'Abre la invitación de la posada con el QR.';
+    }
+  };
   function mostrarApp() {
     $('sinCodigo').classList.add('oculto');
     $('app').classList.remove('oculto');
