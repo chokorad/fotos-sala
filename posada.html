@@ -12,13 +12,13 @@ input{letter-spacing:.35em}
 [hidden]{display:none!important}
 img{width:100vw;height:100svh;object-fit:contain;background:black}
 aside{position:fixed;bottom:1%;right:1%;background:#08221bd9;color:#ffda90;padding:8px;font-size:15px}
-</style>
-<main id="panel"><small>19 · DIC · 2026</small><h1>Posada RX</h1>
+.albums{margin:12px auto;text-align:center;font:600 16px system-ui}.albums summary,.albums a{cursor:pointer;padding:11px 16px;border:1px solid currentColor;border-radius:14px;color:inherit}.albums summary{width:fit-content;margin:auto}.albums a{display:block;margin:8px auto;text-decoration:none;max-width:290px}.albums [aria-current]{background:#ffffff19;pointer-events:none}.albums [aria-current]::after{content:"  ✓ Actual";font-size:13px}main{width:min(92vw,510px);padding:15px 0;border:0}#logo{width:100%;height:auto;display:block;background:#000}h1{font:600 20px system-ui;margin:16px 0}body{background:radial-gradient(ellipse at top,#114239,#020b09 80%)}.albums{color:#ffda90}#send{font-size:16px;line-height:1.5}#marquee{font:bold clamp(30px,9vw,46px) Georgia,serif;letter-spacing:.03em;color:#ffecaa;border:5px dotted #ffe5a1;outline:2px solid #b77926;border-radius:55% / 46%;padding:20px 0 24px;margin:24px auto 46px;width:91%;position:relative;background:linear-gradient(#164d36,#03180d);box-shadow:0 0 0 6px #6d4411,0 0 22px #dfaa4980,inset 0 0 15px #b47324;text-shadow:0 2px 3px #000}#marquee strong{position:absolute;left:25%;bottom:-24px;width:50%;font-size:.76em;letter-spacing:.1em;background:linear-gradient(#bc2423,#710305);border:2px solid #ebbc63;box-shadow:0 4px 10px #000;padding:3px 0}#marquee:before{content:"✦";position:absolute;left:44%;width:12%;top:-.77em;color:#ffcd69;text-shadow:0 0 8px #fe9d18}</style>
+<main id="panel"><h1 id="marquee">POSADA RX <strong>2026</strong></h1><details hidden class="albums"><summary>Cambiar álbum</summary><a href="./" id="homeAlbum">🏠 Mi familia</a><a aria-current="page" href="posada.html" id="rxAlbum">🎄 Posada RX 2026</a></details>
 <form id="login"><p id="intro">Ingresa el PIN de la posada</p>
 <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" required maxlength="4" aria-label="PIN">
 <button id="enter">Entrar</button></form>
 <section id="send" hidden>Las fotos aparecerán en el proyector. Comparte solo imágenes autorizadas.
-<label for="files">Elegir fotos</label><input hidden id="files" type="file" multiple accept="image/*"></section>
+<label for="files">Elegir fotos para la posada</label><input hidden id="files" type="file" multiple accept="image/*"></section>
 <p role="status" id="msg"></p></main>
 <img id="screenPhoto" hidden alt="Foto de la posada"><aside hidden id="badge">Posada RX · 2026</aside>
 <script src="config.js"></script>
@@ -41,6 +41,14 @@ async function unseal(str){
  for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return 'data:image/jpeg;base64,'+btoa(bin);
 }
+try {
+ if(location.search==='?desde=casa' && localStorage.getItem('fs_code')){
+   document.querySelector('.albums').hidden=false;
+   $('homeAlbum').onclick=e=>{
+    if($('files').disabled){e.preventDefault();$('msg').textContent='Espera a que termine el envío.'}
+   };
+ }
+} catch {}
 if(projector) $('enter').textContent='Iniciar proyección';
 async function api(path,body){
  const r=await fetch(base+room+path+(path.includes('?')?'&':'?')+'key='+encodeURIComponent(cfg.apiKey),{
