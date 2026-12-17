@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Posada RX · 2026</title>
+<style>
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#165749,#041814 75%);color:#fff6d9;text-align:center;font:18px system-ui}
+main{width:min(85vw,420px);padding:36px 12px;border-block:1px solid #dbb46a}
+h1{font:normal 3.5rem Georgia;margin:16px 0;color:#ffda90}
+small{letter-spacing:.24em;color:#ebc67d}
+button,input,label{box-sizing:border-box;font:inherit;border:0;border-radius:12px;margin:10px auto;padding:14px;display:block;width:94%;text-align:center}
+button,label{cursor:pointer;background:#f8d393;color:#072d26;font-weight:bold}
+input{letter-spacing:.35em}
+[hidden]{display:none!important}
+img{width:100vw;height:100svh;object-fit:contain;background:black}
+aside{position:fixed;bottom:1%;right:1%;background:#08221bd9;color:#ffda90;padding:8px;font-size:15px}
+</style>
+<main id="panel"><small>19 · DIC · 2026</small><h1>Posada RX</h1>
+<form id="login"><p id="intro">Ingresa el PIN de la posada</p>
+<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" required maxlength="4" aria-label="PIN">
+<button id="enter">Entrar</button></form>
+<section id="send" hidden>Las fotos aparecerán en el proyector. Comparte solo imágenes autorizadas.
+<label for="files">Elegir fotos</label><input hidden id="files" type="file" multiple accept="image/*"></section>
+<p role="status" id="msg"></p></main>
+<img id="screenPhoto" hidden alt="Foto de la posada"><aside hidden id="badge">Posada RX · 2026</aside>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id), projector=location.search==='?pantalla';
+const cfg=window.FOTOS_CONFIG, base='https://firestore.googleapis.com/v1/projects/'+cfg.projectId+'/databases/(default)/documents/';
+let room;
+if(projector) $('enter').textContent='Iniciar proyección';
+async function api(path,body){
+ const r=await fetch(base+room+path+(path.includes('?')?'&':'?')+'key='+encodeURIComponent(cfg.apiKey),{
+ cache:'no-store',signal:AbortSignal.timeout(30000),...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+ if(!r.ok) throw Error(r.status===403?'Revisa el PIN y el enlace de invitación.':'Error de Firebase '+r.status);
+ return r.json();
+}
+const list=(token='')=>api('?mask.fieldPaths=t&pageSize=500&pageToken='+encodeURIComponent(token));
+$('login').onsubmit=async e=>{
+ e.preventDefault();
+ const seed=location.hash.slice(1);
+ if(!/^[a-f0-9]{32}$/.test(seed))return $('msg').textContent='Abre el enlace completo de la posada.';
+ $('enter').disabled=true;
+ try{
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed+':'+$('pin').value));
+ room='rx_'+Array.from(new Uint8Array(hash).slice(0,20),x=>x.toString(16).padStart(2,'0')).join('');
+ await list();
+ $('login').hidden=true;$('pin').value='';$('msg').textContent='';
+ if(projector){$('msg').textContent='Esperando la primera foto…';poll();setInterval(slide,7000)}
+ else $('send').hidden=false;
+ }catch(err){$('msg').textContent=err.message}
+ finally{$('enter').disabled=false}
+};
+async function compress(file){
+ const bitmap=await createImageBitmap(file);
+ try{
+ const c=document.createElement('canvas');
+ for(let size of [1600,1280,960,640]){
+ const scale=Math.min(1,size/Math.max(bitmap.width,bitmap.height));
+ c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));
+ c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);
+ const data=c.toDataURL('image/jpeg',.8);
+ if(data.length<850000)return data;
+ }
+ throw Error('Imagen demasiado grande');
+ }finally{bitmap.close()}
+}
+$('files').onchange=async e=>{
+ const files=[...e.target.files];e.target.disabled=true;
+ let ok=0;
+ for(const [i,file] of files.entries()){
+ $('msg').textContent='Enviando '+(i+1)+' de '+files.length+'…';
+ try{await api('',{fields:{img:{stringValue:await compress(file)},t:{integerValue:String(Date.now())},n:{stringValue:'RX'}}});ok++}catch{}
+ }
+ $('msg').textContent='Fotos enviadas: '+ok+' de '+files.length+(ok<files.length?'. Revisa la conexión o intenta con JPG.':' ¡Gracias!');
+ e.target.value='';e.target.disabled=false;
+};
+let ids=[],queue=[],index=0,busy=false;
+const cache=new Map();
+async function poll(){
+ try{
+ let next='',docs=[];
+ do{const r=await list(next);docs.push(...(r.documents||[]));next=r.nextPageToken}while(next);
+ const fresh=docs.sort((a,b)=>a.createTime.localeCompare(b.createTime)).map(d=>d.name.split('/').pop());
+ queue=queue.filter(id=>fresh.includes(id)).concat(fresh.filter(id=>!ids.includes(id)));
+ ids=fresh;
+ $('badge').textContent='Posada RX · 2026';
+ if($('screenPhoto').hidden)slide();
+ }catch{$('badge').hidden=false;$('badge').textContent='Reconectando…'}
+ setTimeout(poll,15000);
+}
+async function slide(){
+ if(busy||!ids.length)return;
+ busy=true;
+ const id=queue.shift()||ids[index++%ids.length];
+ try{
+ const src=cache.get(id)||(await api('/'+id)).fields.img.stringValue;
+ if(!src.startsWith('data:image/jpeg;base64,'))return;
+ const image=new Image();image.src=src;await image.decode();
+ cache.set(id,src);if(cache.size>100)cache.delete(cache.keys().next().value);
+ $('screenPhoto').src=src;$('panel').hidden=true;$('screenPhoto').hidden=false;$('badge').hidden=false;
+ }catch{$('badge').textContent='Reintentando…'}finally{busy=false}
+}
+document.body.ondblclick=()=>{if(projector)document.documentElement.requestFullscreen?.()};
+</script></html>
