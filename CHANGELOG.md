@@ -1,5 +1,8 @@
 # CHANGELOG (newest first)
 
+## 2026-12-16 — Cambiar álbum (v11)
+- Selector en dispositivos familiares, destinos explícitos y letrero inspirado en la lona en Posada RX.
+
 ## 2026-12-16 — Posada RX (v10)
 - Página separada para subir y proyectar fotos con cifrado AES-GCM. Acceso mediante enlace privado y PIN.
 
