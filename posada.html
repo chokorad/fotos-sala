@@ -25,7 +25,22 @@ aside{position:fixed;bottom:1%;right:1%;background:#08221bd9;color:#ffda90;paddi
 <script>
 const $=id=>document.getElementById(id), projector=location.search==='?pantalla';
 const cfg=window.FOTOS_CONFIG, base='https://firestore.googleapis.com/v1/projects/'+cfg.projectId+'/databases/(default)/documents/';
-let room;
+let room,key;
+async function seal(src){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=Uint8Array.from(atob(src.split(',')[1]),x=>x.charCodeAt(0));
+ const out=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,data));
+ let str=String.fromCharCode(...iv);
+ for(let i=0;i<out.length;i+=8192)str+=String.fromCharCode(...out.subarray(i,i+8192));
+ return btoa(str);
+}
+async function unseal(str){
+ const data=Uint8Array.from(atob(str),x=>x.charCodeAt(0));
+ const bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12)));
+ let bin='';
+ for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return 'data:image/jpeg;base64,'+btoa(bin);
+}
 if(projector) $('enter').textContent='Iniciar proyección';
 async function api(path,body){
  const r=await fetch(base+room+path+(path.includes('?')?'&':'?')+'key='+encodeURIComponent(cfg.apiKey),{
@@ -42,6 +57,8 @@ $('login').onsubmit=async e=>{
  try{
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed+':'+$('pin').value));
  room='rx_'+Array.from(new Uint8Array(hash).slice(0,20),x=>x.toString(16).padStart(2,'0')).join('');
+ const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(seed+':'+$('pin').value),'PBKDF2',false,['deriveKey']);
+ key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('RX2026'),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
  await list();
  $('login').hidden=true;$('pin').value='';$('msg').textContent='';
  if(projector){$('msg').textContent='Esperando la primera foto…';poll();setInterval(slide,7000)}
@@ -58,7 +75,7 @@ async function compress(file){
  c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));
  c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);
  const data=c.toDataURL('image/jpeg',.8);
- if(data.length<850000)return data;
+ if(data.length<849900)return data;
  }
  throw Error('Imagen demasiado grande');
  }finally{bitmap.close()}
@@ -68,7 +85,7 @@ $('files').onchange=async e=>{
  let ok=0;
  for(const [i,file] of files.entries()){
  $('msg').textContent='Enviando '+(i+1)+' de '+files.length+'…';
- try{await api('',{fields:{img:{stringValue:await compress(file)},t:{integerValue:String(Date.now())},n:{stringValue:'RX'}}});ok++}catch{}
+ try{await api('',{fields:{img:{stringValue:await seal(await compress(file))},t:{integerValue:String(Date.now())},n:{stringValue:'RX'}}});ok++}catch{}
  }
  $('msg').textContent='Fotos enviadas: '+ok+' de '+files.length+(ok<files.length?'. Revisa la conexión o intenta con JPG.':' ¡Gracias!');
  e.target.value='';e.target.disabled=false;
@@ -92,7 +109,7 @@ async function slide(){
  busy=true;
  const id=queue.shift()||ids[index++%ids.length];
  try{
- const src=cache.get(id)||(await api('/'+id)).fields.img.stringValue;
+ const src=cache.get(id)||await unseal((await api('/'+id)).fields.img.stringValue);
  if(!src.startsWith('data:image/jpeg;base64,'))return;
  const image=new Image();image.src=src;await image.decode();
  cache.set(id,src);if(cache.size>100)cache.delete(cache.keys().next().value);
